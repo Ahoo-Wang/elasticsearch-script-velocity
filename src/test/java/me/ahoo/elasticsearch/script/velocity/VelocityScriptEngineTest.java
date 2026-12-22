@@ -329,8 +329,58 @@ public class VelocityScriptEngineTest {
         var ex = Assertions.assertThrows(ScriptException.class,
                 () -> render(velocityScriptEngine, "$deep.dive(0)", Collections.emptyMap(), Map.of("deep", new Recursive())));
         // Velocity wraps the overflow from inside the method call; it must still not reach Elasticsearch as an Error
+        assertNoErrorInCauseChain(ex, "$deep.dive(0)");
+    }
+
+    @Test
+    public void executeWhenDeferredBreakThrowsStopCommand() {
+        // Velocity's StopCommand (a #break/#stop fired at a scope whose owning directive is no longer rendering)
+        // extends java.lang.Error. It must be converted, never left to escape: Elasticsearch halts the node when it
+        // finds an Error in a cause chain.
+        for (String code : List.of(
+                "#foreach($i in [1])#set($f = $foreach)#end#break($f)",
+                "#macro(brk $s)#break($s)#end#foreach($i in [1])#set($f = $foreach)#end#brk($f)",
+                "#define($d)#break($f)#end#foreach($i in [1])#set($f = $foreach)#end$d")) {
+            var factory = velocityScriptEngine.compile("stop_test", code, TemplateScript.CONTEXT, Collections.emptyMap());
+            var ex = Assertions.assertThrows(ScriptException.class, () -> factory.newInstance(Map.of()).execute(), code);
+            assertNoErrorInCauseChain(ex, code);
+        }
+        // a StopCommand does not poison the engine
+        Assertions.assertEquals("ok", render(velocityScriptEngine, "ok", Collections.emptyMap(), Map.of()));
+    }
+
+    @Test
+    public void executeWhenMethodThrowsOutOfMemoryError() {
+        // String.repeat with a count that overflows the result length throws OutOfMemoryError from library code
+        // (before allocating anything); it must become a ScriptException, not halt the node. A genuine heap
+        // exhaustion would already have ended the JVM under the node's -XX:+ExitOnOutOfMemoryError.
+        var ex = Assertions.assertThrows(ScriptException.class,
+                () -> render(velocityScriptEngine, "#set($x = $s.repeat($n))$x", Collections.emptyMap(), Map.of("s", "ab", "n", 2_000_000_000)));
+        assertNoErrorInCauseChain(ex, "$s.repeat($n)");
+        Assertions.assertEquals("ok", render(velocityScriptEngine, "ok", Collections.emptyMap(), Map.of()));
+    }
+
+    @Test
+    public void executeWhenErrorHidesInExceptionCauseChain() {
+        // A self-referencing collection used as a map key makes hashCode() overflow the stack; Velocity wraps that
+        // StackOverflowError inside a VelocityException, so it reaches the catch (Exception) clause with the Error
+        // buried in the cause chain. It must still not be carried to Elasticsearch.
+        List<Object> selfReferencing = new java.util.ArrayList<>();
+        selfReferencing.add(selfReferencing);
+        var params = new HashMap<String, Object>();
+        params.put("key", selfReferencing);
+        params.put("map", new HashMap<>());
+        for (String code : List.of("$map[$key]", "#set($map[$key] = 1)done")) {
+            var factory = velocityScriptEngine.compile("buried_test", code, TemplateScript.CONTEXT, Collections.emptyMap());
+            var ex = Assertions.assertThrows(ScriptException.class, () -> factory.newInstance(params).execute(), code);
+            assertNoErrorInCauseChain(ex, code);
+        }
+    }
+
+    private static void assertNoErrorInCauseChain(Throwable ex, String context) {
+        // Elasticsearch halts the node when it finds an Error anywhere in a cause chain.
         for (Throwable t = ex; t != null; t = t.getCause()) {
-            Assertions.assertFalse(t instanceof Error, "cause chain must not carry an Error: " + t);
+            Assertions.assertFalse(t instanceof Error, "cause chain must not carry an Error for [" + context + "]: " + t);
         }
     }
 

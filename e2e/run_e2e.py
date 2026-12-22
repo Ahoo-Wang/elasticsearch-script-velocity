@@ -247,6 +247,19 @@ class VelocityPluginE2E(unittest.TestCase):
         error = self.render("big", expect=400)["error"]
         self.assertIn("velocity.max_output_size_bytes", error["reason"])
 
+    def test_render_errors_do_not_halt_the_node(self):
+        # A render that throws a bare java.lang.Error inside Velocity must come back as a 400, never take the node
+        # down: Elasticsearch halts the node when it finds an Error anywhere in a cause chain. StopCommand (a
+        # deferred #break) and the OutOfMemoryError from String.repeat with an over-long count are both such Errors.
+        self.store("stopcmd", '{"from": #foreach($i in [1])#set($f = $foreach)#end#break($f) 0}')
+        self.assertEqual("script_exception", self.render("stopcmd", expect=400)["error"]["type"])
+        self.store("repeat", '{"from": #set($x = $s.repeat($n))0}')
+        self.assertEqual("script_exception", self.render("repeat", {"s": "ab", "n": 2000000000}, expect=400)["error"]["type"])
+        # the node is still alive and still renders
+        self.assertEqual(200, request(self.node.url, "GET", "/_cluster/health")[0])
+        self.store("alive", TERM % "1")
+        self.assertEqual(1, term_value(self.render("alive")))
+
     def test_sandbox_blocks_reflection(self):
         self.store("reflect", TERM % '"$!s.getClass().forName(\'java.lang.Runtime\')"')
         self.assertEqual("", term_value(self.render("reflect", {"s": "x"})))
