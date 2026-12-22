@@ -20,7 +20,6 @@ import org.apache.velocity.runtime.RuntimeConstants;
 import org.apache.velocity.runtime.RuntimeInstance;
 import org.apache.velocity.runtime.parser.ParseException;
 import org.apache.velocity.runtime.resource.loader.StringResourceLoader;
-import org.elasticsearch.ExceptionsHelper;
 import org.elasticsearch.common.settings.Setting;
 import org.elasticsearch.common.settings.Settings;
 import org.elasticsearch.common.unit.ByteSizeValue;
@@ -97,32 +96,24 @@ public class VelocityScriptEngine implements ScriptEngine {
             TemplateScript.Factory compiled = new VelocityExecutableScriptFactory(template, encoder, maxOutputSize, maxLoopIterations);
             return context.factoryClazz.cast(compiled);
         } catch (VelocityException ex) {
-            // A parse failure should never carry an Error (ES halts the node when it finds one in a cause chain).
-            if (ExceptionsHelper.maybeError(ex).isPresent()) {
-                throw errorFreeScriptException(ex, code);
-            }
             throw new ScriptException(ex.getMessage(), ex, Collections.emptyList(), code, NAME);
         } catch (StackOverflowError e) {
             // Don't attach the Error: Elasticsearch halts the node when it finds an Error in a cause chain.
             throw new ScriptException("velocity template nests too deeply to compile", new IllegalArgumentException("template nesting exceeded the thread stack"),
                     Collections.emptyList(), code, NAME);
-        } catch (Error e) {
-            // Any other bare Error (see execute()) must not reach Elasticsearch as one.
-            throw errorFreeScriptException(e, code);
         }
     }
 
     /**
      * Builds a {@link ScriptException} whose cause chain contains no {@link Error}. Elasticsearch halts the node when
-     * it finds an Error anywhere in a cause chain, yet Velocity can surface a bare Error that is not a real JVM
+     * it finds an Error anywhere in a cause chain, yet a render can surface a bare Error that is not a real JVM
      * failure (a {@code StopCommand}, or an {@code OutOfMemoryError} thrown by a library method), so the Error is
      * reduced to its message and never attached as the cause.
      */
-    static ScriptException errorFreeScriptException(Throwable thrown, String script) {
-        Throwable error = ExceptionsHelper.maybeError(thrown).<Throwable>map(e -> e).orElse(thrown);
+    static ScriptException errorFreeScriptException(Throwable error, String script) {
         String message = error.getMessage();
-        if (message == null || message.isBlank()) {
-            message = error.getClass().getSimpleName();
+        if (message == null) {
+            message = error.getClass().getName();
         }
         return new ScriptException(message, new IllegalArgumentException(message), Collections.emptyList(), script, NAME);
     }

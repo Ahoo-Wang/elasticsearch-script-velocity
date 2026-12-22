@@ -55,29 +55,26 @@ public class VelocityExecutableScript extends TemplateScript {
             // Don't attach the Error: Elasticsearch halts the node when it finds an Error in a cause chain.
             throw new ScriptException("velocity template nests too deeply to render", new IllegalArgumentException("template nesting exceeded the thread stack"),
                     Collections.emptyList(), template.getName(), VelocityScriptEngine.NAME);
-        } catch (Error e) {
-            // A render can throw a bare Error that is not a real JVM failure and must never reach Elasticsearch as
-            // one (it halts the node): StopCommand (a #stop/#break whose owning directive is no longer rendering)
-            // extends Error, and a method call can let an OutOfMemoryError through (e.g. String.repeat with a huge
-            // count). Convert to an Error-free ScriptException. A genuine heap exhaustion has already ended the JVM
-            // under the node's -XX:+ExitOnOutOfMemoryError, so one reaching here came from library code.
-            throw VelocityScriptEngine.errorFreeScriptException(e, template.getName());
-        } catch (Exception e) {
-            Throwable limit = ExceptionsHelper.unwrap(e, LimitExceededException.class);
+        } catch (Throwable t) {
+            Throwable limit = ExceptionsHelper.unwrap(t, LimitExceededException.class);
             if (limit != null) {
                 throw new ScriptException(limit.getMessage(), limit, Collections.emptyList(), template.getName(), VelocityScriptEngine.NAME);
             }
-            // An Error can also hide inside the cause chain of a VelocityException (e.g. a self-referencing
-            // collection used as a map key surfaces a StackOverflowError wrapped in a MethodInvocationException).
-            // Same node-halt risk, so drop it rather than carrying it as the cause.
-            if (ExceptionsHelper.maybeError(e).isPresent()) {
-                throw VelocityScriptEngine.errorFreeScriptException(e, template.getName());
+            // Velocity can surface a bare Error that is not a real JVM failure — a StopCommand (a #stop/#break whose
+            // owning directive is no longer rendering) extends Error, and a method call can let an OutOfMemoryError
+            // through (e.g. String.repeat with a huge count) — or bury one inside a VelocityException's cause chain.
+            // Elasticsearch halts the node when it finds an Error anywhere in a cause chain, so strip it. A genuine
+            // heap exhaustion has already ended the JVM under the node's -XX:+ExitOnOutOfMemoryError, so an Error
+            // reaching here came from library code and is safe to convert.
+            Error error = ExceptionsHelper.maybeError(t).orElse(null);
+            if (error != null) {
+                throw VelocityScriptEngine.errorFreeScriptException(error, template.getName());
             }
-            String errMsg = e.getMessage();
+            String errMsg = t.getMessage();
             if (Objects.isNull(errMsg)) {
                 errMsg = "Error running " + template.getName();
             }
-            throw new ScriptException(errMsg, e, Collections.emptyList(), template.getName(), VelocityScriptEngine.NAME);
+            throw new ScriptException(errMsg, t, Collections.emptyList(), template.getName(), VelocityScriptEngine.NAME);
         } finally {
             RenderScope.exit();
         }

@@ -361,20 +361,30 @@ public class VelocityScriptEngineTest {
     }
 
     @Test
-    public void executeWhenErrorHidesInExceptionCauseChain() {
-        // A self-referencing collection used as a map key makes hashCode() overflow the stack; Velocity wraps that
-        // StackOverflowError inside a VelocityException, so it reaches the catch (Exception) clause with the Error
-        // buried in the cause chain. It must still not be carried to Elasticsearch.
+    public void executeWhenMethodThrowsErrorWithoutMessage() {
+        // A bare Error whose getMessage() is null (not a StackOverflowError) must still convert to an Error-free
+        // ScriptException and carry a usable message. Velocity rethrows an Error from a method call as-is.
+        var ex = Assertions.assertThrows(ScriptException.class,
+                () -> render(velocityScriptEngine, "$e.boom()", Collections.emptyMap(), Map.of("e", new ThrowsError())));
+        assertNoErrorInCauseChain(ex, "$e.boom()");
+        Assertions.assertTrue(ex.getMessage().contains("AssertionError"), ex.getMessage());
+    }
+
+    @Test
+    public void executeWhenSelfReferencingMapKeyOverflowsStack() {
+        // A self-referencing collection used as a map key makes hashCode() overflow the stack during the lookup;
+        // the render must still fail with a ScriptException that carries no Error, and leave the engine usable.
         List<Object> selfReferencing = new java.util.ArrayList<>();
         selfReferencing.add(selfReferencing);
         var params = new HashMap<String, Object>();
         params.put("key", selfReferencing);
         params.put("map", new HashMap<>());
         for (String code : List.of("$map[$key]", "#set($map[$key] = 1)done")) {
-            var factory = velocityScriptEngine.compile("buried_test", code, TemplateScript.CONTEXT, Collections.emptyMap());
+            var factory = velocityScriptEngine.compile("map_key_test", code, TemplateScript.CONTEXT, Collections.emptyMap());
             var ex = Assertions.assertThrows(ScriptException.class, () -> factory.newInstance(params).execute(), code);
             assertNoErrorInCauseChain(ex, code);
         }
+        Assertions.assertEquals("ok", render(velocityScriptEngine, "ok", Collections.emptyMap(), Map.of()));
     }
 
     private static void assertNoErrorInCauseChain(Throwable ex, String context) {
@@ -444,6 +454,12 @@ public class VelocityScriptEngineTest {
     public static class Recursive {
         public int dive(int depth) {
             return dive(depth + 1);
+        }
+    }
+
+    public static class ThrowsError {
+        public String boom() {
+            throw new AssertionError();
         }
     }
 
