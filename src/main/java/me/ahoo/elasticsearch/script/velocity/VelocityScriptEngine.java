@@ -105,6 +105,20 @@ public class VelocityScriptEngine implements ScriptEngine {
     }
 
     /**
+     * Builds a {@link ScriptException} whose cause chain contains no {@link Error}. Elasticsearch halts the node when
+     * it finds an Error anywhere in a cause chain, yet a render can surface a bare Error that is not a real JVM
+     * failure (a {@code StopCommand}, or an {@code OutOfMemoryError} thrown by a library method), so the Error is
+     * reduced to its message and never attached as the cause.
+     */
+    static ScriptException errorFreeScriptException(Throwable error, String script) {
+        String message = error.getMessage();
+        if (message == null) {
+            message = error.getClass().getName();
+        }
+        return new ScriptException(message, new IllegalArgumentException(message), Collections.emptyList(), script, NAME);
+    }
+
+    /**
      * Parses {@code code} into a template of its own. Nothing is shared between compiles, so concurrent compiles of
      * different sources under one name (a stored-script update racing a search) cannot pick up each other's source.
      */
