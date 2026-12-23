@@ -260,6 +260,18 @@ class VelocityPluginE2E(unittest.TestCase):
         self.store("alive", TERM % "1")
         self.assertEqual(1, term_value(self.render("alive")))
 
+    def test_oversized_param_is_rejected_without_exhausting_memory(self):
+        # A value far larger than the output limit must be rejected by its raw length, not JSON-encoded in full
+        # first: the punctuation escaping expands it severalfold, so encoding it would exhaust the heap and halt
+        # the node. The value is all braces, which the encoder would otherwise sextuple.
+        self.store("oversized", '{"q": "$kw"}')
+        error = self.render("oversized", {"kw": "{" * (30 * 1024 * 1024)}, expect=400)["error"]
+        self.assertIn("velocity.max_output_size_bytes", error["reason"])
+        # the node is still alive and still renders
+        self.assertEqual(200, request(self.node.url, "GET", "/_cluster/health")[0])
+        self.store("alive_after_oversized", TERM % "1")
+        self.assertEqual(1, term_value(self.render("alive_after_oversized")))
+
     def test_sandbox_blocks_reflection(self):
         self.store("reflect", TERM % '"$!s.getClass().forName(\'java.lang.Runtime\')"')
         self.assertEqual("", term_value(self.render("reflect", {"s": "x"})))

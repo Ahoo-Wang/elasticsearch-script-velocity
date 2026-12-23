@@ -140,7 +140,12 @@ public class VelocityExecutableScript extends TemplateScript {
             buffer.append(str, off, off + len);
         }
 
-        private void ensureRoomFor(int len) {
+        /**
+         * Fails the render if {@code len} more characters would exceed the limit. Package-visible so the reference
+         * encoder can reject an over-long value by its raw length before expanding it (JSON escaping grows
+         * punctuation sixfold), keeping a huge parameter from exhausting the heap before this runs on the output.
+         */
+        void ensureRoomFor(int len) {
             if ((long) buffer.length() + len > maxSize) {
                 throw new LimitExceededException("velocity script output exceeded the limit of [" + maxSize + "] characters; raise ["
                         + VelocityScriptEngine.MAX_OUTPUT_SIZE.getKey() + "] if this is expected");

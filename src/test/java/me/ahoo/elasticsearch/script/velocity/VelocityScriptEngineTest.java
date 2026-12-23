@@ -292,6 +292,19 @@ public class VelocityScriptEngineTest {
     }
 
     @Test
+    public void executeWhenParamLongerThanLimitFailsBeforeEncoding() {
+        // A value whose raw length already exceeds the output limit must fail by that length, before the JSON
+        // encoder expands it: punctuation escaping grows the value sixfold, so encoding a huge parameter first
+        // would exhaust the heap (and halt the node), since the limit is otherwise only checked on the encoded
+        // output. All-punctuation here so the encoded form would be far larger still.
+        var engine = new VelocityScriptEngine(Settings.builder().put("velocity.max_output_size_bytes", "100b").build());
+        String oversized = "{".repeat(200);
+        var ex = Assertions.assertThrows(ScriptException.class,
+                () -> render(engine, "$kw", Collections.emptyMap(), Map.of("kw", oversized)));
+        Assertions.assertTrue(ex.getMessage().contains("velocity.max_output_size_bytes"), ex.getMessage());
+    }
+
+    @Test
     public void compileWhenTemplateNestsTooDeeply() {
         String code = "#set($x = " + "(".repeat(50_000) + "1" + ")".repeat(50_000) + ")";
         var ex = Assertions.assertThrows(ScriptException.class,
