@@ -126,15 +126,23 @@ public class VelocityScriptEngine implements ScriptEngine {
      * different sources under one name (a stored-script update racing a search) cannot pick up each other's source.
      */
     private Template parse(String name, String code) {
+        final StringReader reader = new StringReader(code);
         final Template template = new Template();
         template.setName(name);
         template.setRuntimeServices(runtime);
         try {
-            template.setData(runtime.parse(new StringReader(code), template));
+            template.setData(runtime.parse(reader, template));
+            template.initDocument();
         } catch (ParseException e) {
             throw new ParseErrorException(e, name);
+        } catch (VelocityException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Mirror Template.process(): AST initialization can throw bare RuntimeExceptions on malformed directives
+            // (for example, Define.init() dereferences a null token image when given a non-reference argument such as
+            // #define("a")x#end). Wrapping them in VelocityException keeps compile failures on the ScriptException path.
+            throw new VelocityException("Exception thrown processing Template " + name, e);
         }
-        template.initDocument();
         return template;
     }
 

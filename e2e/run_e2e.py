@@ -248,6 +248,23 @@ class VelocityPluginE2E(unittest.TestCase):
                           expect=400)["error"]
         self.assertEqual("script_exception", error["type"])
 
+    def test_malformed_define_is_rejected_with_400(self):
+        # Define.checkArgs() in Velocity 2.4.1 only rejects bare words, letting literals/collections reach
+        # Define.init(), where getFirstTokenImage().substring(1) throws a bare NullPointerException. Wrapping
+        # compile-time RuntimeExceptions like Template.process() keeps both render and eager-store validation on the
+        # 400 script_exception path instead of leaking an uncaught NPE.
+        for source in ('#define("a")x#end', '#define(1)x#end', '#define(true)x#end', '#define([])x#end',
+                       '#set($s = "#define(\'a\')x#end")$s'):
+            self.store("bad-define-lazy", source)
+            error = self.render("bad-define-lazy", expect=400)["error"]
+            self.assertEqual("script_exception", error["type"], source)
+            eager = self.call("PUT", "/_scripts/bad-define/template", {"script": {"lang": "velocity", "source": source}},
+                              expect=400)["error"]
+            self.assertEqual("script_exception", eager["type"], source)
+        # valid #define still compiles and renders
+        self.store("good-define", '#define($v)"ok"#end' + TERM % "$v")
+        self.assertEqual("ok", term_value(self.render("good-define")))
+
     def test_loop_limit(self):
         self.store("loop", '{"n": #foreach($i in [1..100001])#end 1}')
         error = self.render("loop", expect=400)["error"]
