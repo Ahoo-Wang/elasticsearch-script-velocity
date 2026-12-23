@@ -75,6 +75,38 @@ public class VelocityScriptEngineTest {
                 () -> velocityScriptEngine.compile(PRODUCT_SEARCH_TEMPLATE_NAME, code, TemplateScript.CONTEXT, Collections.emptyMap()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#define(\"a\")x#end",
+            "#define('a')x#end",
+            "#define(1)x#end",
+            "#define(1.5)x#end",
+            "#define(true)x#end",
+            "#define(false)x#end",
+            "#define([])x#end",
+            "#define({})x#end",
+            "#define([1..2])x#end",
+            "#set($s = \"#define('a')x#end\")$s",
+            "#if(false)#define(\"a\")x#end#end",
+            "#define(\"a\")",
+            "#define()x#end",
+            "#define(a)x#end"})
+    public void compileWhenMalformedDefineThrowsScriptException(String code) {
+        var ex = Assertions.assertThrows(ScriptException.class,
+                () -> velocityScriptEngine.compile("malformed_define", code, TemplateScript.CONTEXT, Collections.emptyMap()));
+        Assertions.assertTrue(ex.getScriptStack().isEmpty(), "script stack should not carry the Java stack trace");
+        assertNoErrorInCauseChain(ex, code);
+        Assertions.assertNotNull(ex.getMessage());
+        // valid #define still compiles and renders afterwards
+        Assertions.assertEquals("x", render(velocityScriptEngine, "#define($b)x#end$b", Collections.emptyMap(), Map.of()));
+    }
+
+    @Test
+    public void compileWhenCodeIsNullThrowsNullPointerException() {
+        Assertions.assertThrows(NullPointerException.class,
+                () -> velocityScriptEngine.compile("null_code", null, TemplateScript.CONTEXT, Collections.emptyMap()));
+    }
+
     @Test
     public void executeSearchTemplateScript() {
         var templateOutput = executeSearchTemplate();
