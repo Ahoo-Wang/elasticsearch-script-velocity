@@ -138,6 +138,28 @@ public class VelocityScriptEngineTest {
     }
 
     @Test
+    public void executeBlocksStaticSystemPropertyReaders() {
+        // Integer.getInteger / Long.getLong / Boolean.getBoolean are static methods that read a JVM system property
+        // via System.getProperty. SecureUberspector allows them (Number/Boolean are not restricted classes), so the
+        // engine must block them: the quiet form writes nothing, the loud form renders literally, never the value.
+        String key = "velocity.plugin.sandbox.test.key";
+        System.setProperty(key, "4273");
+        try {
+            Assertions.assertEquals("", render(velocityScriptEngine, "$!i.getInteger('" + key + "')", Collections.emptyMap(), Map.of("i", 1)));
+            Assertions.assertEquals("", render(velocityScriptEngine, "$!l.getLong('" + key + "')", Collections.emptyMap(), Map.of("l", 1L)));
+            String loud = render(velocityScriptEngine, "$i.getInteger('" + key + "')", Collections.emptyMap(), Map.of("i", 1));
+            Assertions.assertFalse(loud.contains("4273"), loud);
+
+            System.setProperty(key, "true");
+            Assertions.assertEquals("", render(velocityScriptEngine, "$!b.getBoolean('" + key + "')", Collections.emptyMap(), Map.of("b", true)));
+        } finally {
+            System.clearProperty(key);
+        }
+        // a legitimate Number method on the same receiver still resolves
+        Assertions.assertEquals("7", render(velocityScriptEngine, "$i.intValue()", Collections.emptyMap(), Map.of("i", 7)));
+    }
+
+    @Test
     public void executeSearchTemplateWhenKeywords() throws IOException {
         var params = new HashMap<String, Object>();
         params.put("from", 0);

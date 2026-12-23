@@ -264,6 +264,13 @@ class VelocityPluginE2E(unittest.TestCase):
         self.store("reflect", TERM % '"$!s.getClass().forName(\'java.lang.Runtime\')"')
         self.assertEqual("", term_value(self.render("reflect", {"s": "x"})))
 
+    def test_sandbox_blocks_system_property_readers(self):
+        # Integer.getInteger / Long.getLong / Boolean.getBoolean read JVM system properties; the sandbox blocks them
+        # even though Number and Boolean are otherwise allowed, so a search user cannot probe the node's properties.
+        for reader in ("getInteger", "getLong", "getBoolean"):
+            self.store("sysprop", TERM % ('"$!n.' + reader + "('java.specification.version')\""))
+            self.assertEqual("", term_value(self.render("sysprop", {"n": 1})), reader)
+
     def test_inline_search_templates_stay_mustache(self):
         out = self.call("POST", "/_render/template", {"source": TERM % '"#if(true)velocity#end"', "params": {}})
         self.assertEqual("#if(true)velocity#end", term_value(out))
