@@ -57,7 +57,20 @@ public class EncodingReferenceInsertionHandler implements ReferenceInsertionEven
 
         @Override
         public boolean render(InternalContextAdapter context, Writer writer) throws IOException {
-            writer.write(writer == scope.output() ? scope.encoder().encode(text) : text);
+            if (writer != scope.output()) {
+                // An intermediate buffer (string-literal interpolation, a #define body): write the value raw and let
+                // it be encoded when it finally reaches the output, so it is encoded exactly once.
+                writer.write(text);
+                return true;
+            }
+            // Reject an over-long value by its raw length before encoding it. JSON/form escaping can expand a value
+            // severalfold (each of { } [ ] , / becomes a \\uXXXX escape), so encoding a huge parameter first would
+            // exhaust the heap - and halt the node - before the output-size limit is ever checked. The raw length is
+            // a lower bound on the encoded length, so this never rejects a value that would otherwise have fit.
+            if (writer instanceof VelocityExecutableScript.SizeLimitingWriter sizeLimited) {
+                sizeLimited.ensureRoomFor(text.length());
+            }
+            writer.write(scope.encoder().encode(text));
             return true;
         }
 
