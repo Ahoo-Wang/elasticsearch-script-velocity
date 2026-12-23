@@ -25,17 +25,17 @@ Velocity provides exactly those pieces:
 
 ## Compatibility
 
-Releases are named `<Elasticsearch version>-<plugin version>`, for example `9.5.7-2.0.1`. Elasticsearch only loads a plugin built for its exact version, so pick the [release](https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases) whose first part equals your cluster's version. `main` targets Elasticsearch 9.x; older lines are maintained on branches.
+Releases are named `<Elasticsearch version>-<plugin version>`, for example `9.5.7-2.0.2`. Elasticsearch only loads a plugin built for its exact version, so pick the [release](https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases) whose first part equals your cluster's version. `main` targets Elasticsearch 9.x; older lines are maintained on branches.
 
 ## Install
 
 On **every** node, then restart the node:
 
 ```shell
-bin/elasticsearch-plugin install https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases/download/v9.5.7-2.0.1/elasticsearch-script-velocity-9.5.7-2.0.1.zip
+bin/elasticsearch-plugin install https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases/download/v9.5.7-2.0.2/elasticsearch-script-velocity-9.5.7-2.0.2.zip
 ```
 
-Replace both occurrences of `9.5.7-2.0.1` with the release that matches your cluster. Without network access, download the zip and install it with `file:///path/to/elasticsearch-script-velocity-<version>.zip`. Check the result with `GET _cat/plugins`.
+Replace both occurrences of `9.5.7-2.0.2` with the release that matches your cluster. Without network access, download the zip and install it with `file:///path/to/elasticsearch-script-velocity-<version>.zip`. Check the result with `GET _cat/plugins`.
 
 ## Use
 
@@ -180,7 +180,7 @@ script_exception: velocity #foreach iterations exceeded the limit of [100000]; r
 - **Renders are limited** to `1mb` of output and `100000` loop iterations; raise the [settings](#limits) if a template needs more.
 - The plugin no longer ships `plugin-security.policy`, so the installer no longer warns about a legacy security policy.
 - **Since 2.0.1**, JSON encoding also escapes `{ } [ ] ,` and `/` (2.0.0 let a parameter written unquoted restructure the query). Quoted values are unaffected; a list parameter written directly (`$ids`) no longer renders as a JSON array, so build it with `#foreach`.
-- **After 2.0.1**, `#evaluate` is rejected: a template that uses it fails to compile with a `script_exception`. It ran parameters as template code, wrote their text unencoded, and let one request redefine a macro for later requests. Write the logic in the template, or reuse it with `#macro`.
+- **Since 2.0.2**, `#evaluate` is rejected: a template that uses it fails to compile with a `script_exception`. It ran parameters as template code, wrote their text unencoded, and let one request redefine a macro for later requests. Write the logic in the template, or reuse it with `#macro`.
 
 ## Performance
 
