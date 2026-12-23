@@ -25,17 +25,17 @@ Velocity 正好补上这些能力：
 
 ## 版本兼容
 
-发布版本命名为 `<Elasticsearch 版本>-<插件版本>`，例如 `9.5.7-2.0.1`。Elasticsearch 只加载为其精确版本构建的插件，因此请选择前半部分与集群版本完全一致的 [Release](https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases)。`main` 分支面向 Elasticsearch 9.x，更早的版本线在其他分支维护。
+发布版本命名为 `<Elasticsearch 版本>-<插件版本>`，例如 `9.5.7-2.0.2`。Elasticsearch 只加载为其精确版本构建的插件，因此请选择前半部分与集群版本完全一致的 [Release](https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases)。`main` 分支面向 Elasticsearch 9.x，更早的版本线在其他分支维护。
 
 ## 安装
 
 在**每个**节点上执行，然后重启该节点：
 
 ```shell
-bin/elasticsearch-plugin install https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases/download/v9.5.7-2.0.1/elasticsearch-script-velocity-9.5.7-2.0.1.zip
+bin/elasticsearch-plugin install https://github.com/Ahoo-Wang/elasticsearch-script-velocity/releases/download/v9.5.7-2.0.2/elasticsearch-script-velocity-9.5.7-2.0.2.zip
 ```
 
-把两处 `9.5.7-2.0.1` 替换成与集群匹配的版本。无法联网时，先下载 zip，再用 `file:///path/to/elasticsearch-script-velocity-<version>.zip` 安装。安装结果可用 `GET _cat/plugins` 查看。
+把两处 `9.5.7-2.0.2` 替换成与集群匹配的版本。无法联网时，先下载 zip，再用 `file:///path/to/elasticsearch-script-velocity-<version>.zip` 安装。安装结果可用 `GET _cat/plugins` 查看。
 
 ## 使用
 
@@ -180,7 +180,7 @@ script_exception: velocity #foreach iterations exceeded the limit of [100000]; r
 - **渲染受到限制：** 输出最多 `1mb`，循环最多 `100000` 次；模板确需更多时可调大[设置](#限制)。
 - 插件不再附带 `plugin-security.policy`，安装时不会再提示旧版安全策略的警告。
 - **自 2.0.1 起**，JSON 编码还会转义 `{ } [ ] ,` 和 `/`（2.0.0 中，不加引号写出的参数可以改变查询结构）。加了引号的值不受影响；直接写出的列表参数（`$ids`）不再渲染为 JSON 数组，请改用 `#foreach` 生成。
-- **2.0.1 之后**，`#evaluate` 会被拒绝：使用它的模板编译失败，返回 `script_exception`。它会把参数当作模板代码执行，把参数中的文本不经编码直接写出，还会让一个请求改写后续请求所用的宏。请把逻辑直接写在模板里，或用 `#macro` 复用。
+- **自 2.0.2 起**，`#evaluate` 会被拒绝：使用它的模板编译失败，返回 `script_exception`。它会把参数当作模板代码执行，把参数中的文本不经编码直接写出，还会让一个请求改写后续请求所用的宏。请把逻辑直接写在模板里，或用 `#macro` 复用。
 
 ## 性能
 
