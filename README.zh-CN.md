@@ -167,7 +167,7 @@ script_exception: velocity #foreach iterations exceeded the limit of [100000]; r
 
 - **模板即代码。** Velocity 是图灵完备的，能存储脚本的人（`PUT _scripts`，需要集群 `manage` 权限）就能决定搜索做什么。请像授予集群管理权限一样谨慎授予。
 - **参数只是数据。** 搜索用户只能提供 `params`。参数值会按上文规则转义，因此无论是否加了引号，参数都无法改变查询的结构（添加字段或子句、提前闭合对象、注释掉部分内容）。
-- **沙箱。** 模板运行在 Velocity 的 [`SecureUberspector`](https://velocity.apache.org/engine/2.4/apidocs/org/apache/velocity/util/introspection/SecureUberspector.html) 之下：禁止对 `java.lang.Class`、`ClassLoader`、`Runtime`、`System`、`Thread`、反射等类调用方法，模板无法触达任意 JVM 代码。渲染还受上述[限制](#限制)约束。
+- **沙箱。** 模板运行在 Velocity 的 [`SecureUberspector`](https://velocity.apache.org/engine/2.4/apidocs/org/apache/velocity/util/introspection/SecureUberspector.html) 之下：禁止对 `java.lang.Class`、`ClassLoader`、`Runtime`、`System`、`Thread`、反射等类调用方法，模板无法触达任意 JVM 代码；插件还额外屏蔽了 `Integer.getInteger`、`Long.getLong`、`Boolean.getBoolean`，使模板无法读取 JVM 系统属性。但沙箱不会隐藏节点的环境默认值：模板仍可通过普通的 `String` 方法（如 `format`）观察到默认 locale、时区和字符集。这些并非机密，但存储的模板终归是代码——请据此授予存储模板的权限。渲染还受上述[限制](#限制)约束。
 - **Entitlements。** Elasticsearch 9.x 用 entitlements 约束插件。本插件不申请任何权限：没有文件、网络或进程访问。
 
 ## 升级到 2.0
