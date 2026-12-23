@@ -89,6 +89,14 @@ public class RenderSupportTest {
     }
 
     @Test
+    public void disabledEvaluateNeverRenders() {
+        // init() already rejects the template; should Velocity ever render it uninitialized, it must not write anything
+        StringWriter output = new StringWriter();
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> new DisabledEvaluateDirective().render(null, output, null));
+        Assertions.assertEquals("", output.toString());
+    }
+
+    @Test
     public void sizeLimitingWriterLimitsEveryWritePath() throws IOException {
         var writer = new VelocityExecutableScript.SizeLimitingWriter(5);
         writer.write('a');

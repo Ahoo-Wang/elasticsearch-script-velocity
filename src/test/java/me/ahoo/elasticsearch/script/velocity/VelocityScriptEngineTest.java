@@ -287,6 +287,32 @@ public class VelocityScriptEngineTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#evaluate($q)",
+            "#evaluate(\"$q\")",
+            "#{evaluate}($q)",
+            "#if(false)#evaluate($q)#end",
+            "#foreach($i in [1..2])#evaluate($q)#end",
+            "#macro(m)#evaluate($q)#end#m()",
+            "#define($d)#evaluate($q)#end$d",
+            "#set($s = \"#evaluate($q)\")$s",
+            "#macro(evaluate $v)$v#end#evaluate($q)"})
+    public void compileWhenTemplateUsesEvaluate(String code) {
+        // #evaluate would run a parameter as template code, write its text unencoded, and let one request redefine
+        // the macros of a compiled template that other requests share
+        var ex = Assertions.assertThrows(ScriptException.class,
+                () -> velocityScriptEngine.compile("evaluate_test", code, TemplateScript.CONTEXT, Collections.emptyMap()));
+        Assertions.assertTrue(ex.getMessage().startsWith("#evaluate is not supported"), ex.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#set($s = '#evaluate($q)')$s", "#[[#evaluate($q)]]#", "#[[#evaluate($q)]]### #evaluate($q)"})
+    public void executeWhenEvaluateIsOnlyText(String code) {
+        // only the directive is rejected, not the word: single-quoted and unparsed text, and comments, are not directives
+        Assertions.assertEquals("#evaluate($q)", render(velocityScriptEngine, code, Map.of("content_type", "text/plain"), Map.of("q", "x")));
+    }
+
     @Test
     public void executeWhenLoopLimitExceeded() {
         var engine = new VelocityScriptEngine(Settings.builder().put("velocity.max_loop_iterations", 100).build());
