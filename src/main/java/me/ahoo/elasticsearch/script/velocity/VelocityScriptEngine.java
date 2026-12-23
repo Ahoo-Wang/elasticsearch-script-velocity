@@ -69,6 +69,9 @@ public class VelocityScriptEngine implements ScriptEngine {
         // one engine-wide namespace where the first definition wins, so templates sharing a macro name, or a stored
         // script whose macro changed, would render another template's macro body.
         instance.setProperty(RuntimeConstants.VM_PERM_INLINE_LOCAL, "true");
+        // Replaces the built-in #evaluate, which would run a parameter as template code, write its text unencoded and
+        // let one request redefine the macros of a compiled template that other requests share.
+        instance.setProperty(RuntimeConstants.CUSTOM_DIRECTIVES, DisabledEvaluateDirective.class.getName());
         // Scripts are parsed straight from their source (see parse()). The only resource loader is a string loader
         // with a private, always-empty repository, so #parse/#include cannot load other scripts, and Velocity's
         // default file loader (rooted at the working directory) is not configured.

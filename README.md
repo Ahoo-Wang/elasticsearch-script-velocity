@@ -146,7 +146,7 @@ Escaping happens once, when the value reaches the output. In `#set($q = "*$keywo
 
 **Missing parameters.** Velocity writes a missing reference literally: `"$keywords"` becomes the string `"$keywords"`. Mustache would write nothing. Use the quiet form `$!keywords` to write nothing, or wrap the clause in `#if($keywords) … #end`.
 
-**Isolation.** Each script is compiled on its own: `#macro` definitions are visible only inside the script that defines them, and `#parse` / `#include` cannot load other scripts or files (they fail with `script_exception`).
+**Isolation.** Each script is compiled on its own: `#macro` definitions are visible only inside the script that defines them, and `#parse` / `#include` cannot load other scripts or files (they fail with `script_exception`). `#evaluate` is not supported: it would run a parameter as template code, so a template that uses it does not compile.
 
 ## Limits
 
@@ -180,6 +180,7 @@ script_exception: velocity #foreach iterations exceeded the limit of [100000]; r
 - **Renders are limited** to `1mb` of output and `100000` loop iterations; raise the [settings](#limits) if a template needs more.
 - The plugin no longer ships `plugin-security.policy`, so the installer no longer warns about a legacy security policy.
 - **Since 2.0.1**, JSON encoding also escapes `{ } [ ] ,` and `/` (2.0.0 let a parameter written unquoted restructure the query). Quoted values are unaffected; a list parameter written directly (`$ids`) no longer renders as a JSON array, so build it with `#foreach`.
+- **After 2.0.1**, `#evaluate` is rejected: a template that uses it fails to compile with a `script_exception`. It ran parameters as template code, wrote their text unencoded, and let one request redefine a macro for later requests. Write the logic in the template, or reuse it with `#macro`.
 
 ## Performance
 

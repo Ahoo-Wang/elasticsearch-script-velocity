@@ -232,6 +232,17 @@ class VelocityPluginE2E(unittest.TestCase):
             error = self.render("includer", expect=400)["error"]
             self.assertEqual("script_exception", error["type"], directive)
 
+    def test_evaluate_is_rejected(self):
+        # #evaluate($extra) let one request redefine the tenant macro of the compiled template, so that later requests
+        # without any parameter lost their tenant filter
+        source = '#macro(tenant)"acme"#end' + TERM % "#tenant()" + "#evaluate($!extra)"
+        self.store("evaluate", source)
+        for params in ({}, {"extra": '#macro(tenant)"other"#end'}):
+            error = self.render("evaluate", params, expect=400)["error"]
+            self.assertEqual("script_exception", error["type"])
+            self.assertIn("#evaluate is not supported", error["reason"])
+        self.call("PUT", "/_scripts/evaluate-eager/template", {"script": {"lang": "velocity", "source": source}}, expect=400)
+
     def test_store_with_context_validates_eagerly(self):
         error = self.call("PUT", "/_scripts/broken/template", {"script": {"lang": "velocity", "source": "#if("}},
                           expect=400)["error"]

@@ -146,7 +146,7 @@ GET products/_search/template
 
 **缺失的参数。** Velocity 会原样写出缺失的引用：`"$keywords"` 会变成字符串 `"$keywords"`，而 mustache 会输出空。使用静默写法 `$!keywords` 可不输出任何内容，或用 `#if($keywords) … #end` 包裹该子句。
 
-**隔离。** 每个脚本单独编译：`#macro` 定义只在定义它的脚本内可见，`#parse` / `#include` 无法加载其他脚本或文件（会以 `script_exception` 失败）。
+**隔离。** 每个脚本单独编译：`#macro` 定义只在定义它的脚本内可见，`#parse` / `#include` 无法加载其他脚本或文件（会以 `script_exception` 失败）。不支持 `#evaluate`：它会把参数当作模板代码执行，因此使用它的模板无法编译。
 
 ## 限制
 
@@ -180,6 +180,7 @@ script_exception: velocity #foreach iterations exceeded the limit of [100000]; r
 - **渲染受到限制：** 输出最多 `1mb`，循环最多 `100000` 次；模板确需更多时可调大[设置](#限制)。
 - 插件不再附带 `plugin-security.policy`，安装时不会再提示旧版安全策略的警告。
 - **自 2.0.1 起**，JSON 编码还会转义 `{ } [ ] ,` 和 `/`（2.0.0 中，不加引号写出的参数可以改变查询结构）。加了引号的值不受影响；直接写出的列表参数（`$ids`）不再渲染为 JSON 数组，请改用 `#foreach` 生成。
+- **2.0.1 之后**，`#evaluate` 会被拒绝：使用它的模板编译失败，返回 `script_exception`。它会把参数当作模板代码执行，把参数中的文本不经编码直接写出，还会让一个请求改写后续请求所用的宏。请把逻辑直接写在模板里，或用 `#macro` 复用。
 
 ## 性能
 
